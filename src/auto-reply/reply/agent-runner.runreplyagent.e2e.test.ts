@@ -2083,6 +2083,40 @@ describe("runReplyAgent pending final delivery capture", () => {
     });
   });
 
+  it("keeps the user turn in history when a plugin handles the reply", async () => {
+    const { sessionEntry, sessionStore, storePath } = await makeSessionFixture();
+    state.beforeAgentReplyHasHooksMock.mockImplementation(
+      (hookName) => hookName === "before_agent_run" || hookName === "before_agent_reply",
+    );
+    state.beforeAgentReplyRunMock.mockResolvedValue({
+      handled: true,
+      reply: { text: "handled by plugin" },
+    });
+    state.runEmbeddedAgentMock.mockImplementationOnce(runHookBackedEmbeddedAgent);
+    const { run } = createRecordedSessionRun("plugin-handled request", {
+      sessionEntry,
+      sessionStore,
+      storePath,
+      sessionKey: "main",
+      sessionCtx: discordSourceContext("discord-message-handled"),
+      runOverrides: { messageProvider: "discord" },
+    });
+
+    await expect(run()).resolves.toEqual(expect.objectContaining({ text: "handled by plugin" }));
+
+    const transcript = await loadTranscriptEvents({
+      agentId: "main",
+      sessionId: "session",
+      sessionKey: "main",
+      storePath,
+    });
+    expect(transcript.map(readTranscriptEventMessage)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: "user", content: "plugin-handled request" }),
+      ]),
+    );
+  });
+
   it("settles an omitted hook reply silently", async () => {
     state.beforeAgentReplyHasHooksMock.mockImplementation(
       (hookName) => hookName === "before_agent_reply",

@@ -259,6 +259,9 @@ async function executePreparedReplyAgentRunWithCompletion(
         if (!hookResult?.handled) {
           return hookResult;
         }
+        // A handled reply returns before the runtime reaches its own admission point, so the
+        // user turn approved by before_agent_run would never reach history. Commit it here.
+        await followupRun.userTurnTranscriptRecorder?.persistApproved();
         const hookReply = hookResult.reply ?? {};
         const hookFinalDeliveryText = buildRecoverablePendingFinalDeliveryText([hookReply]);
         const normalizedHookReplies = normalizePendingFinalDeliveryPayloads([hookReply]);
